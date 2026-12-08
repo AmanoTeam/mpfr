@@ -36,6 +36,7 @@ mpfr_pow_pos_z (mpfr_ptr y, mpfr_srcptr x, mpz_srcptr z, mpfr_rnd_t rnd, int cr)
   mpfr_rnd_t rnd1, rnd2;
   mpz_t absz;
   mp_size_t size_z;
+  int underflow_in = __gmpfr_flags & MPFR_FLAGS_UNDERFLOW;
   MPFR_ZIV_DECL (loop);
   MPFR_BLOCK_DECL (flags);
 
@@ -114,34 +115,14 @@ mpfr_pow_pos_z (mpfr_ptr y, mpfr_srcptr x, mpz_srcptr z, mpfr_rnd_t rnd, int cr)
       /* Warning: when rounding to nearest or away from zero, we can have
          underflow with the working precision prec which is larger than the
          target precision, but no underflow with the target precision. */
-      if (rnd == MPFR_RNDN)
-        {
-          mpfr_t y2, zz;
-
-          /* We cannot decide now whether the result should be rounded
-             toward zero or +Inf. So, let's use the general case of
-             mpfr_pow, which can do that. But the problem is that the
-             result can be exact! However, it is sufficient to try to
-             round on 2 bits (the precision does not matter in case of
-             underflow, since MPFR does not have subnormals), in which
-             case, the result cannot be exact due to previous filtering
-             of trivial cases. */
-          MPFR_ASSERTD (mpfr_cmp_si_2exp (x, MPFR_SIGN (x),
-                                          MPFR_EXP (x) - 1) != 0);
-          mpfr_init2 (y2, 2);
-          mpfr_init2 (zz, ABSIZ (z) * GMP_NUMB_BITS);
-          inexact = mpfr_set_z (zz, z, MPFR_RNDN);
-          MPFR_ASSERTN (inexact == 0);
-          inexact = mpfr_pow_general (y2, x, zz, rnd, 1,
-                                      (mpfr_save_expo_t *) NULL);
-          mpfr_clear (zz);
-          mpfr_set (y, y2, MPFR_RNDN);
-          mpfr_clear (y2);
-          __gmpfr_flags = MPFR_FLAGS_INEXACT | MPFR_FLAGS_UNDERFLOW;
-        }
-      else
-        inexact = mpfr_underflow (y, rnd, mpz_odd_p (absz) ?
-                                  MPFR_SIGN (x) : MPFR_SIGN_POS);
+      inexact = mpfr_set (y, res, rnd);
+      if (inexact)
+        __gmpfr_flags |= MPFR_FLAGS_INEXACT;
+      /* we have underflow if y is zero */
+      if (MPFR_IS_ZERO(y))
+        __gmpfr_flags |= MPFR_FLAGS_UNDERFLOW; /* set underflow flag */
+      else if (!underflow_in)
+        __gmpfr_flags &= ~MPFR_FLAGS_UNDERFLOW; /* unset underflow flag */
     }
   else
     inexact = mpfr_set (y, res, rnd);
@@ -165,7 +146,7 @@ mpfr_pow_pos_z (mpfr_ptr y, mpfr_srcptr x, mpz_srcptr z, mpfr_rnd_t rnd, int cr)
 int
 mpfr_pow_z (mpfr_ptr y, mpfr_srcptr x, mpz_srcptr z, mpfr_rnd_t rnd)
 {
-  int   inexact;
+  int inexact;
   mpz_t tmp;
   MPFR_SAVE_EXPO_DECL (expo);
 
@@ -300,6 +281,7 @@ mpfr_pow_z (mpfr_ptr y, mpfr_srcptr x, mpz_srcptr z, mpfr_rnd_t rnd)
           /* t = (1/x)*(1+theta) where |theta| <= 2^(-Nt) */
           if (MPFR_UNLIKELY (MPFR_OVERFLOW (flags)))
             goto overflow;
+          /* FIXME: should we use rnd1 below? */
           MPFR_BLOCK (flags, mpfr_pow_pos_z (t, t, z, rnd, 0));
           /* Now if z=-n, t = x^z*(1+theta)^(2n-1) where |theta| <= 2^(-Nt),
              with theta maybe different from above. If (2n-1)*2^(-Nt) <= 1/2,
