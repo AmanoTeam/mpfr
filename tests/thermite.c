@@ -93,7 +93,8 @@ test_singular_input (void)
           printf ("With return value: %d\n", ret);
           exit (1);
         }
-      if (n > 0 && ((n%2)==0) && (ret != 0 || !mpfr_inf_p (res) || MPFR_IS_NEG(res)))
+      if (n > 0 && ((n%2)==0)
+          && (ret != 0 || !mpfr_inf_p (res) || MPFR_IS_NEG(res)))
         {
           printf ("For x = -Inf, H_%u should be +Inf\ngot: ", n);
           mpfr_dump (res);
@@ -502,7 +503,8 @@ test_overflow (void)
               /* Result should be +/-Inf */
               if (!mpfr_inf_p (res))
                 {
-                  printf ("Error in test_overflow (n = %u, x = %g, rnd = %s). Got ",
+                  printf ("Error in test_overflow (n = %u, x = %g, rnd = %s). "
+                          "Got ",
                           curr_case->n, curr_case->x,
                           mpfr_print_rnd_mode ((mpfr_rnd_t) rnd));
                   mpfr_dump (res);
@@ -590,10 +592,99 @@ DEFN(5)
 #undef TEST_RANDOM_EMIN
 #undef TEST_RANDOM_EMAX
 
+/* this is a non-regression test for the fix of a bug found and patched by
+   Laurent Thery using AI. This bug was introduced in e3c08bde by trying to
+   compute the leading term c1*x of the Taylor expansion at the working
+   precision realprec. The result of asymptotic_small_x was then rounded with
+   mpfr_round_near_x, assuming |H_n(x)| < |c1*x|. This is not true (in general)
+   for the  rounded c1*x value. Here's the test with the edge cases found by
+   Laurent Thery, see his fork to see the summary
+   https://gitlab.inria.fr/thery/mpfr/-/commit/968dda9616ac33ef68db4c3833a5b3fcd03d8063 */
+static void
+bug20261206 (void)
+{
+  long degrees[] = { 3, 17, 51 }, n, m, j;
+  int i, d, r, inex, expected_inex;
+  mpz_t c1, c, q, X;
+  mpfr_t x, y, z;
+
+  mpz_init (c1);
+  mpz_init (c);
+  mpz_init (q);
+  mpz_init (X);
+  mpfr_init2 (x, MPFR_PREC_MIN); /* precision of x is set below */
+  mpfr_init2 (y, IEEE754_DOUBLE_PREC);
+  mpfr_init2 (z, IEEE754_DOUBLE_PREC);
+
+  for (i = 0; i < sizeof (degrees) / sizeof (long); i++)
+    {
+      n = degrees[i];
+
+      /* c1 = H_n'(0) = (-1)^m * 2 * n! / m! for n = 2m+1 */
+      m = (n - 1) / 2;
+      mpz_set_ui (c1, 2);
+      for (j = m + 1; j <= n; j++)
+        mpz_mul_ui (c1, c1, (unsigned long) j);
+      if (m & 1)
+        mpz_neg (c1, c1);
+
+      /* c = odd part of |c1| */
+      mpz_tdiv_q_2exp (c, c1, mpz_scan1 (c1, 0));
+      mpz_abs (c, c);
+
+      /* q = floor(2^52/c) + 1, so that 2^52 < b = c*q < 2^53 */
+      mpz_set_ui (q, 1);
+      mpz_mul_2exp (q, q, 52);
+      mpz_fdiv_q (q, q, c);
+      mpz_add_ui (q, q, 1);
+
+      for (d = -1; d <= 1; d += 2)
+        {
+          /* x = (q*2^300 + d) * 2^e, with 2^(-1001) <= x < 2^(-1000) */
+          mpz_mul_2exp (X, q, 300);
+
+          if (d > 0)
+            mpz_add_ui (X, X, 1);
+          else
+            mpz_sub_ui (X, X, 1);
+
+          mpfr_set_prec (x, (mpfr_prec_t) mpz_sizeinbase (X, 2));
+          mpfr_set_z_2exp (x, X, -1000 - (mpfr_exp_t) mpz_sizeinbase (X, 2),
+                           MPFR_RNDN); /* exact */
+
+          RND_LOOP_NO_RNDF (r)
+            {
+              expected_inex = mpfr_mul_z (y, x, c1, (mpfr_rnd_t) r);
+              inex = mpfr_hermite (z, n, x, (mpfr_rnd_t) r);
+              if (!mpfr_equal_p (z, y) || !SAME_SIGN (inex, expected_inex))
+                {
+                  printf ("Error in bug20261206 for n=%ld, d=%d, rnd=%s\n",
+                          n, d, mpfr_print_rnd_mode ((mpfr_rnd_t) r));
+                  printf ("expected y="); mpfr_dump (y);
+                  printf ("got      z="); mpfr_dump (z);
+                  printf ("expected inex=%d, got %d\n", expected_inex, inex);
+                  exit (1);
+                }
+            }
+        }
+    }
+
+  mpz_clear (c1);
+  mpz_clear (c);
+  mpz_clear (q);
+  mpz_clear (X);
+  mpfr_clear (x);
+  mpfr_clear (y);
+  mpfr_clear (z);
+}
+
 int
 main (void)
 {
   tests_start_mpfr ();
+
+  /* bug found by Laurent Thery using AI */
+  bug20261206 ();
 
   /* for singular input (+/-Inf or NaN), mpfr_hermite should always set res
      to NaN and return 0 */
