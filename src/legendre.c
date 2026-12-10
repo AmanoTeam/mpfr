@@ -169,14 +169,14 @@ mpfr_legendre (mpfr_ptr res, long n, mpfr_srcptr x, mpfr_rnd_t rnd_mode)
     {
       MPFR_SET_ZERO (res);
 
-      /* Rationale: the a*x term of the Taylor expansion of P_n around x = 0
-         (with n odd) has a > 0 for n mod 4 == 1, and a < 0 for n mod 4 == 3.
-         Thus mpfr_legendre evaluates P_n(0) = +0 for n mod 4 == 1, and
-         P_n(0) = -0 for n mod 4 == 3 */
-      if ((n & 3) == 3)
-        MPFR_SET_NEG (res);
+      /* Rationale: for n odd, P_n is odd and the a*x term of its Taylor
+         expansion around x = 0 has a > 0 if (n & 3) == 1, and a < 0
+         if (n & 3) == 3. Thus the zero result has the same sign as x
+         in the first case, and the opposite sign in the second one. */
+      if ((n & 3) == 1)
+        MPFR_SET_SAME_SIGN (res, x);
       else
-        MPFR_SET_POS (res);
+        MPFR_SET_OPPOSITE_SIGN (res, x);
 
       MPFR_RET (0);
     }

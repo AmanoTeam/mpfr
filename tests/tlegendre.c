@@ -696,37 +696,52 @@ test_zero_even (void)
 
 #endif
 
+/* this bug was found by Laurent Thery using AI. The expected behavior
+   should be the following:
+   P_n is odd, so P_n(+/-0) = +/-0 for n mod 4 == 1, and
+   P_n(+/-0) = -/+0 for n mod 4 == 3 */
 static void
 test_zero_odd (void)
 {
-  int i;
+  int i, sx, inex;
   mpfr_t x, res;
 
-  mpfr_init2 (x,IEEE754_DOUBLE_PREC);
-  mpfr_init2 (res,IEEE754_DOUBLE_PREC);
-  mpfr_set_ui (x, 0, MPFR_RNDN);
+  mpfr_init2 (x, IEEE754_DOUBLE_PREC);
+  mpfr_init2 (res, IEEE754_DOUBLE_PREC);
 
-  for (i = 1; i < 100; i += 2)
+  for (sx = 1; sx >= -1; sx -= 2)
     {
-      mpfr_legendre (res, i, x, MPFR_RNDN);
-      if (!MPFR_IS_ZERO (res))
-        {
-          printf ("P_%d(0) should be 0; got ", i);
-          mpfr_out_str (stdout, 10, 0, res, MPFR_RNDD);
-          printf ("\n");
-          exit (1);
-        }
+      mpfr_set_zero (x, sx);
 
-      if ((i % 4) == 1 && MPFR_IS_NEG (res))
+      for (i = 1; i < 100; i += 2)
         {
-          printf ("P_%d(0) should be +0; got -0\n", i);
-          exit (1);
-        }
+          /* expected sign of the zero result */
+          int sres = (i % 4) == 1 ? sx : -sx;
 
-      if ((i % 4) == 3 && MPFR_IS_POS (res))
-        {
-          printf ("P_%d(0) should be -0; got +0\n", i);
-          exit (1);
+          inex = mpfr_legendre (res, i, x, MPFR_RNDN);
+          if (!MPFR_IS_ZERO (res))
+            {
+              printf ("P_%d(%c0) should be 0; got ", i, sx > 0 ? '+' : '-');
+              mpfr_out_str (stdout, 10, 0, res, MPFR_RNDD);
+              printf ("\n");
+              exit (1);
+            }
+
+          if ((sres > 0 && MPFR_IS_NEG (res)) ||
+              (sres < 0 && MPFR_IS_POS (res)))
+            {
+              printf ("P_%d(%c0) should be %c0; got %c0\n", i,
+                      sx > 0 ? '+' : '-', sres > 0 ? '+' : '-',
+                      MPFR_IS_NEG (res) ? '-' : '+');
+              exit (1);
+            }
+
+          if (inex != 0)
+            {
+              printf ("P_%d(%c0): wrong ternary value, expected 0, got %d\n",
+                      i, sx > 0 ? '+' : '-', inex);
+              exit (1);
+            }
         }
     }
 
