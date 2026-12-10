@@ -2246,10 +2246,12 @@ Note: it contains an assertion that ensures @var{n} >= 0.
 @deftypefun int mpfr_hermite (mpfr_t @var{res}, long int @var{n}, const mpfr_t @var{x}, mpfr_rnd_t @var{rnd})
 @var{res} is set with the value of the (physicist's) Hermite polynomial
 P_@var{n}(@var{x}), rounded in the direction of @var{rnd}, where @var{n}
-stands for the degree of the polynomial. If @var{x} is either @samp{NaN} or
-@samp{+/-Inf}, then @var{res} is set to @samp{NaN} and 0 is returned. If
-@var{x} is large and causes overflow, @var{res} is set to @samp{+/-Inf} with
-the sign of the leading term (2@var{x})^@var{n}.
+stands for the degree of the polynomial. If @var{x} is @samp{NaN}, then
+@var{res} is set to @samp{NaN}; otherwise H_0(@var{x}) = 1, and if @var{x}
+is @samp{+/-Inf} and @var{n} > 0, then @var{res} is set to @samp{+/-Inf}
+with the sign of (@var{x})^@var{n}; 0 is returned in these cases. If
+@var{x} is large and causes overflow, @var{res} is set to @samp{+/-Inf}
+with the sign of the leading term (2@var{x})^@var{n}.
 
 Note: it contains an assertion that ensures @var{n} >= 0.
 @end deftypefun
