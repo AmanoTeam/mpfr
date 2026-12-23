@@ -306,6 +306,71 @@ bug20171220a (void)
   mpfr_clear (z);
 }
 
+/* bug reported by Ashley Pera, and the first version of this non-regression
+   was written by him.
+   For x close to 1 or 2, a subtraction could yield 0, whose exponent was
+   then read: assertion failure with --enable-assert */
+static void
+bug20261222 (void)
+{
+  mpfr_t x, y, expected;
+
+  mpfr_init2 (x, 145);
+  mpfr_init2 (y, 42);
+  mpfr_init2 (expected, 42);
+
+  mpfr_set_str (expected, "-0x24f119f8df7p-185", 0, MPFR_RNDN);
+  mpfr_set_ui_2exp (x, 1, -143, MPFR_RNDN);
+  mpfr_add_ui (x, x, 1, MPFR_RNDN); /* x = 1 + 2^(-143) */
+
+  /* the ternary value should be negative since the returned value
+     -5.17664911879e-44 is smaller than the exact one
+     -5.176649118788...e-44 */
+  if (mpfr_lngamma (y, x, MPFR_RNDN) >= 0)
+    {
+      printf ("Error in bug20261222 for lngamma(1+2^(-143)):\n"
+              "the ternary value should be negative\n");
+      exit (1);
+    }
+
+  if (!mpfr_equal_p (y, expected))
+    {
+      printf ("Error in bug20261222 for lngamma(1+2^(-143))\n");
+      printf ("Expected ");
+      mpfr_dump (expected);
+      printf ("Got      ");
+      mpfr_dump (y);
+      exit (1);
+    }
+
+  mpfr_set_str (expected, "0x361dcc0e412p-186", 0, MPFR_RNDN);
+  mpfr_add_ui (x, x, 1, MPFR_RNDN); /* x = 2 + 2^(-143) */
+
+  /* the ternary value should be negative since the returned value
+     3.79166105289e-44 is smaller than the exact one
+     3.79166105289005...e-44 */
+  if (mpfr_lngamma (y, x, MPFR_RNDN) >= 0)
+    {
+      printf ("Error in bug20261222 for lngamma(2+2^(-143)):\n"
+              "the ternary value should be negative\n");
+      exit (1);
+    }
+
+  if (!mpfr_equal_p (y, expected))
+    {
+      printf ("Error in bug20261222 for lngamma(2+2^(-143))\n");
+      printf ("Expected ");
+      mpfr_dump (expected);
+      printf ("Got      ");
+      mpfr_dump (y);
+      exit (1);
+    }
+
+  mpfr_clear (x);
+  mpfr_clear (y);
+  mpfr_clear (expected);
+}
+
 int
 main (void)
 {
@@ -313,6 +378,9 @@ main (void)
 
   bug20171220 ();
   bug20171220a ();
+
+  /* */
+  bug20261222 ();
 
   special ();
   test_generic (MPFR_PREC_MIN, 100, 2);
