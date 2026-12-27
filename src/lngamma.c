@@ -679,6 +679,24 @@ GAMMA_FUNC (mpfr_ptr y, mpfr_srcptr z0, mpfr_rnd_t rnd)
       err_s = MPFR_GET_EXP(s) + (mpfr_exp_t)
         __gmpfr_ceil_log2 (2.0 * (double) m + 48.0);
       mpfr_add (s, s, t, MPFR_RNDN); /* this is a subtraction in fact */
+
+      /* for z0 close to 1 or 2, lngamma(z0) is close to 0. In case a
+         cancellation occurs, we need to increase the working precision w.
+         See algorithms.tex for the bound on cancelled bits */
+      if (MPFR_UNLIKELY (MPFR_IS_ZERO (s)))
+        {
+          mpfr_prec_t cancel;
+          mpfr_srcptr c;
+
+          /* c is the zero of lngamma closest to z0, i.e c = 1 if z0 < 3/2,
+             c = 2 otherwise */
+          c = (mpfr_cmp_ui_2exp (z0, 3, -1) < 0) ? __gmpfr_one : __gmpfr_two;
+          mpfr_cmp2 (z0, c, &cancel);
+          MPFR_INC_PREC (w, cancel);
+
+          goto ziv_next;
+        }
+
       /* the final error in ulp(s) is
          <= 1 + 2^(err_t-EXP(s)) + 2^(err_s-EXP(s))
          <= 2^(1+max(err_t,err_s)-EXP(s)) if err_t <> err_s
@@ -688,9 +706,7 @@ GAMMA_FUNC (mpfr_ptr y, mpfr_srcptr z0, mpfr_rnd_t rnd)
 #endif
       if (MPFR_LIKELY (MPFR_CAN_ROUND (s, w - err_s, precy, rnd)))
         break;
-#ifdef IS_GAMMA
     ziv_next:
-#endif
       MPFR_ZIV_NEXT (loop, w);
     }
 
