@@ -32,8 +32,8 @@ If not, see <https://www.gnu.org/licenses/>. */
    n, computed with a working precision of p bits: the error is bounded by
    2^(EXP(n)-p-c). If n is zero, MPFR_GET_EXP (n) fails with assertions (it
    would give MPFR_EXP_ZERO otherwise) */
-#define ERR_EXP(n,p,c) (MPFR_IS_ZERO (n) \
-                        ? MPFR_EXP_MIN \
+#define MPFR_ERR_EXP(n,p,c) (MPFR_IS_ZERO (n)            \
+                        ? MPFR_EMIN_MIN                  \
                         : MPFR_GET_EXP (n) - (p) - (c))
 
 static int
@@ -350,7 +350,7 @@ mpfr_hermite (mpfr_ptr res, long n, mpfr_srcptr x, mpfr_rnd_t rnd_mode)
                       inex |= mpfr_sub (pn, first_term, second_term, MPFR_RNDN));
           if (MPFR_OVERFLOW (flags))
             break;
-          err_exp = ERR_EXP (pn, realprec, 1);
+          err_exp = MPFR_ERR_EXP (pn, realprec, 1);
           q_i = 2 + MAX3 (err_exp, h_i, g_i);
 
         end_of_loop:
@@ -379,7 +379,7 @@ mpfr_hermite (mpfr_ptr res, long n, mpfr_srcptr x, mpfr_rnd_t rnd_mode)
       /* now p1 approximates H_n(x), and 2^a_i is a bound on its absolute
          error. Since ulp(p1) = 2^(EXP(p1)-realprec), we get the relative
          error is bounded by 2^(a_i - (EXP(p1) - realprec - 1)). */
-      err_exp = ERR_EXP (p1, realprec, 0);
+      err_exp = MPFR_ERR_EXP (p1, realprec, 0);
       lost_bits = a_i - err_exp;
 
       /* if inex=0, then all the computation was exact, thus p1 is exactly

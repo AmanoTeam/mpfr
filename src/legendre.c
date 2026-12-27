@@ -29,8 +29,8 @@ If not, see <https://www.gnu.org/licenses/>. */
    n, computed with a working precision of p bits: the error is bounded by
    2^(EXP(n)-p-c). If n is zero, MPFR_GET_EXP (n) fails with assertions (it
    would give MPFR_EXP_ZERO otherwise) */
-#define ERR_EXP(n,p,c) (MPFR_IS_ZERO (n) \
-                        ? MPFR_EXP_MIN \
+#define MPFR_ERR_EXP(n,p,c) (MPFR_IS_ZERO (n)            \
+                        ? MPFR_EMIN_MIN                  \
                         : MPFR_GET_EXP (n) - (p) - (c))
 
 /* extra bits used as a threshold by the small-|x| asymptotic branch */
@@ -327,13 +327,13 @@ mpfr_legendre (mpfr_ptr res, long n, mpfr_srcptr x, mpfr_rnd_t rnd_mode)
              q_i <= 2 + max(exp(pn)-p-1,
                             error(first_term), error(second_term)) */
           inex |= mpfr_sub (pn, first_term, second_term, MPFR_RNDN);
-          err_exp = ERR_EXP (pn, realprec, 1);
+          err_exp = MPFR_ERR_EXP (pn, realprec, 1);
           q_i = 2 + MAX3 (err_exp, h_i, g_i);
 
           /* pn = pn/i, with absolute error at step i
              bounded by a_i <= max(exp(pn)-p, q_i-MPFR_INT_CEIL_LOG2(i-1)+2) */
           inex |= mpfr_div_ui (pn, pn, i, MPFR_RNDN);
-          err_exp = ERR_EXP (pn, realprec, 0);
+          err_exp = MPFR_ERR_EXP (pn, realprec, 0);
           a_n = MAX (err_exp, q_i - log2_i_m1 + 2);
 
         end_of_loop:
@@ -348,7 +348,7 @@ mpfr_legendre (mpfr_ptr res, long n, mpfr_srcptr x, mpfr_rnd_t rnd_mode)
          Since ulp(p1) = 2^(EXP(p1)-realprec)
          we get the relative error is bounded by:
          2^(a_i - (EXP(p1) - realprec - 1)) */
-      err_exp = ERR_EXP (p1, realprec, 0);
+      err_exp = MPFR_ERR_EXP (p1, realprec, 0);
       lost_bits = a_i - err_exp;
 
       /* if inex=0, then all the computation was exact, thus p1 is exactly
