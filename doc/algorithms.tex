@@ -3260,6 +3260,26 @@ of Eq.~(\ref{eq:legendre_cf}) is bounded by
 \[ t_k (1 + (k+1) \zeta(x/2)). \]
 \end{lemma}
 
+\subsection{The Log-Gamma function}
+
+When $z$ is close to one of the roots $z=1$ or $z=2$ of $\log\Gamma$, a
+cancellation may occur in the final subtraction of the computation, leading to
+zero. In that case, we need a lower bound on $|\log\Gamma(z)|$ to know how much
+to increase the working precision. $\log{\Gamma{(z)}}$ has an absolute minimum
+between the two roots $z=1$ and $z=2$; Let's define the function $g(z)$:
+\[
+  g(z) = \frac{\log{\Gamma{(z)}}}{z-r}
+\]
+where $r$ is the root of $\log\Gamma$ closest to $z$, i.e $r = 1$ if $z < 3/2$,
+$r = 2$ otherwise. $|g(z)|$ has an absolute minimum at $z=3/2$, i.e.
+$|g(z)| \geq g(3/2) = 0.2416\dots$ for every $z > 0$, thus $|g(z)| \geq 1/8$,
+therefore
+\[
+  |\log{\Gamma{(z)}}| \geq \frac{|z-r|}{8}
+\]
+Let's call $c$ the number of bits cancelled in the subtraction $z-r$, we have
+$|z-r| \geq 2^{-c}$, thus $|\log{\Gamma{(z)}}| \geq 2^{-c-3}$.
+
 \subsection{The Riemann Zeta function}
 
 \subsubsection{Special cases}
