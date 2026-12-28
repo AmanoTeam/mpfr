@@ -576,7 +576,7 @@ mpfr_add1 (mpfr_ptr a, mpfr_srcptr b, mpfr_srcptr c, mpfr_rnd_t rnd_mode)
     {
       if (rnd_mode == MPFR_RNDN &&
           (exp < __gmpfr_emin - 1 ||
-           (inex >= 0 && mpfr_powerof2_raw (a))))
+           (inex * MPFR_INT_SIGN (a) >= 0 && mpfr_powerof2_raw (a))))
         rnd_mode = MPFR_RNDZ;
       inex = mpfr_underflow (a, rnd_mode, MPFR_SIGN(a));
       goto end_of_add;
