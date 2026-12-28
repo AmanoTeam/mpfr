@@ -1324,6 +1324,69 @@ test_rndf_exact (mp_size_t pmax)
     }
 }
 
+/* this bug was reported by Laurent Thery using AI. Here's the original
+   description: in the UBF underflow case (exp < emin), RNDN must round to zero
+   when the exact value is at most 2^(emin-2) in magnitude, i.e. when exp < emin
+   - 1, or when the rounded a is a power of 2 (exp = emin - 1, |a| = 2^(emin-2))
+   and |a| >= |exact| */
+static void
+bug20261228 (void)
+{
+  mpfr_exp_t emin;
+  mpfr_ubf_t bb, cc;
+  mpfr_ptr b, c;
+  mpfr_t a;
+  int i, s, inex;
+
+  emin = mpfr_get_emin ();
+  b = (mpfr_ptr) bb;
+  c = (mpfr_ptr) cc;
+
+  set_emin (-17);
+  mpfr_init2 (a, 2);
+  mpfr_init2 (b, 64);
+  mpfr_init2 (c, 64);
+
+  for (i = 0; i <= 1; i++)
+    for (s = -1; s <= 1; s += 2)
+      {
+        /* b = s * 2^(-19), or just below in absolute value for i = 0;
+           c = s * 2^(-119) */
+        mpfr_set_si (b, s, MPFR_RNDN);
+        if (i == 0)
+          mpfr_nexttozero (b);
+        mpfr_set_si (c, s, MPFR_RNDN);
+        mpz_init_set_si (MPFR_ZEXP (b), (long) MPFR_GET_EXP (b) - 19);
+        mpz_init_set_si (MPFR_ZEXP (c), (long) MPFR_GET_EXP (c) - 119);
+        MPFR_SET_UBF (b);
+        MPFR_SET_UBF (c);
+
+        mpfr_clear_flags ();
+        inex = mpfr_add1 (a, b, c, MPFR_RNDN);
+        if (__gmpfr_flags != (MPFR_FLAGS_UNDERFLOW | MPFR_FLAGS_INEXACT) ||
+            mpfr_cmp_si_2exp (a, i * s, -18) != 0 ||
+            MPFR_SIGN (a) != s || ! SAME_SIGN (inex, i == 0 ? -s : s))
+          {
+            printf ("Error in check_ubf_underflow for i=%d s=%d\n", i, s);
+            printf ("Expected %c%s with inex = %d\n", s < 0 ? '-' : '+',
+                    i == 0 ? "0" : "2^(-18)", i == 0 ? -s : s);
+            printf ("Got      ");
+            mpfr_dump (a);
+            printf ("with inex = %d, flags =", inex);
+            flags_out (__gmpfr_flags);
+            exit (1);
+          }
+
+        MPFR_UBF_CLEAR_EXP (b);
+        MPFR_UBF_CLEAR_EXP (c);
+      }
+
+  mpfr_clear (a);
+  mpfr_clear (b);
+  mpfr_clear (c);
+  set_emin (emin);
+}
+
 #define TEST_FUNCTION test_add
 #define TWO_ARGS
 #define RAND_FUNCTION(x) mpfr_random2(x, MPFR_LIMB_SIZE (x), randlimb () % 100, RANDS)
@@ -1345,6 +1408,8 @@ main (int argc, char *argv[])
   test_rndf_exact (200);
   testall_rndf (7);
   check_extreme ();
+
+  bug20261228 ();
 
   test_generic (MPFR_PREC_MIN, 1000, 100);
 
