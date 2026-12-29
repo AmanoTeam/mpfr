@@ -1325,10 +1325,10 @@ test_rndf_exact (mp_size_t pmax)
 }
 
 /* this bug was reported by Laurent Thery using AI. Here's the original
-   description: in the UBF underflow case (exp < emin), RNDN must round to zero
-   when the exact value is at most 2^(emin-2) in magnitude, i.e. when exp < emin
-   - 1, or when the rounded a is a power of 2 (exp = emin - 1, |a| = 2^(emin-2))
-   and |a| >= |exact| */
+   description: in the UBF underflow case (exp < emin), RNDN must round to
+   zero when the exact value is at most 2^(emin-2) in magnitude, i.e. when
+   exp < emin - 1, or when the rounded a is a power of 2 (exp = emin - 1,
+   |a| = 2^(emin-2)) and |a| >= |exact| */
 static void
 bug20261228 (void)
 {
@@ -1337,6 +1337,7 @@ bug20261228 (void)
   mpfr_ptr b, c;
   mpfr_t a;
   int i, s, inex;
+  unsigned int flags;
 
   emin = mpfr_get_emin ();
   b = (mpfr_ptr) bb;
@@ -1356,14 +1357,16 @@ bug20261228 (void)
         if (i == 0)
           mpfr_nexttozero (b);
         mpfr_set_si (c, s, MPFR_RNDN);
-        mpz_init_set_si (MPFR_ZEXP (b), (long) MPFR_GET_EXP (b) - 19);
-        mpz_init_set_si (MPFR_ZEXP (c), (long) MPFR_GET_EXP (c) - 119);
+        mpz_init_set_si (MPFR_ZEXP (b), MPFR_GET_EXP (b) - 19);
+        mpz_init_set_si (MPFR_ZEXP (c), MPFR_GET_EXP (c) - 119);
         MPFR_SET_UBF (b);
         MPFR_SET_UBF (c);
 
         mpfr_clear_flags ();
         inex = mpfr_add1 (a, b, c, MPFR_RNDN);
-        if (__gmpfr_flags != (MPFR_FLAGS_UNDERFLOW | MPFR_FLAGS_INEXACT) ||
+        flags = __gmpfr_flags;
+
+        if (flags != (MPFR_FLAGS_UNDERFLOW | MPFR_FLAGS_INEXACT) ||
             mpfr_cmp_si_2exp (a, i * s, -18) != 0 ||
             MPFR_SIGN (a) != s || ! SAME_SIGN (inex, i == 0 ? -s : s))
           {
