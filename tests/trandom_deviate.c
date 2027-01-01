@@ -1,6 +1,6 @@
 /* Test file for mpfr_random_deviate
 
-Copyright 2011-2026 Free Software Foundation, Inc.
+Copyright 2011-2027 Free Software Foundation, Inc.
 Contributed by Charles Karney <karney@alum.mit.edu>, SRI International.
 
 This file is part of the GNU MPFR Library.
